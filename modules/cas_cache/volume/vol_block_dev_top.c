@@ -508,6 +508,26 @@ enum blkdev_run_end {
 	BLKDEV_RUN_FITS = BLKDEV_RUN_END_MAX,
 };
 
+static const char * const blkdev_run_end_names[BLKDEV_RUN_END_MAX] = {
+	[BLKDEV_RUN_END_UNPLUG] = "unplug",
+	[BLKDEV_RUN_END_SCHEDULE] = "schedule",
+	[BLKDEV_RUN_END_CAP] = "cap",
+	[BLKDEV_RUN_END_MISMATCH] = "mismatch",
+	[BLKDEV_RUN_END_OTHER] = "other",
+};
+
+/* Module-wide, summed over all exported objects. */
+struct blkdev_coalesce_stats {
+	u64 runs;
+	u64 run_bios;
+	u64 merged;		/* runs of 2+ bios sent as one request */
+	u64 end[BLKDEV_RUN_END_MAX];
+	u64 no_cb;		/* plug callback allocation failed */
+	u64 split;		/* run sent bio by bio, allocation failed */
+};
+
+static DEFINE_PER_CPU(struct blkdev_coalesce_stats, blkdev_coalesce_stats);
+
 struct blkdev_run {
 	struct blk_plug_cb cb;		/* cb.data is the bd_object */
 	struct work_struct work;
@@ -563,6 +583,10 @@ static void blkdev_run_submit(struct bd_object *bvol, struct blkdev_run *run,
 
 	might_sleep();
 
+	this_cpu_inc(blkdev_coalesce_stats.runs);
+	this_cpu_add(blkdev_coalesce_stats.run_bios, run->nr_bios);
+	this_cpu_inc(blkdev_coalesce_stats.end[why]);
+
 	if (run->nr_bios == 1)
 		goto one_by_one;
 
@@ -595,12 +619,14 @@ static void blkdev_run_submit(struct bd_object *bvol, struct blkdev_run *run,
 	data->bio = bio_list_get(&run->bios);
 	data->start_time = run->start_time;
 	run->nr_bios = 0;
+	this_cpu_inc(blkdev_coalesce_stats.merged);
 
 	ocf_io_set_cmpl(io, data, NULL, blkdev_complete_run);
 	ocf_volume_submit_io(io);
 	return;
 
 split:
+	this_cpu_inc(blkdev_coalesce_stats.split);
 one_by_one:
 	while ((bio = bio_list_pop(&run->bios))) {
 		ctx = (struct blkdev_data_master_ctx) {
@@ -735,6 +761,7 @@ static bool blkdev_collect(struct bd_object *bvol, struct bio *bio)
 	for (;;) {
 		cb = blk_check_plugged(blkdev_run_unplug, bvol, sizeof(*run));
 		if (!cb) {
+			this_cpu_inc(blkdev_coalesce_stats.no_cb);
 			ctx = (struct blkdev_data_master_ctx) {
 				.bio = bio,
 				.master_size = CAS_BIO_BISIZE(bio),
@@ -776,6 +803,48 @@ static bool blkdev_collect(struct bd_object *bvol, struct bio *bio)
 
 	return true;
 }
+
+static int blkdev_coalesce_stats_get(char *buf, const struct kernel_param *kp)
+{
+	struct blkdev_coalesce_stats sum = {}, *s;
+	int cpu, i, n;
+
+	BUILD_BUG_ON(ARRAY_SIZE(blkdev_run_end_names) != BLKDEV_RUN_END_MAX);
+
+	for_each_possible_cpu(cpu) {
+		s = per_cpu_ptr(&blkdev_coalesce_stats, cpu);
+		sum.runs += s->runs;
+		sum.run_bios += s->run_bios;
+		sum.merged += s->merged;
+		sum.no_cb += s->no_cb;
+		sum.split += s->split;
+		for (i = 0; i < BLKDEV_RUN_END_MAX; i++)
+			sum.end[i] += s->end[i];
+	}
+
+	n = scnprintf(buf, PAGE_SIZE, "runs %llu\nrun_bios %llu\nmerged %llu\n"
+			"no_cb %llu\nsplit %llu\n", sum.runs, sum.run_bios,
+			sum.merged, sum.no_cb, sum.split);
+	for (i = 0; i < BLKDEV_RUN_END_MAX; i++)
+		n += scnprintf(buf + n, PAGE_SIZE - n, "end_%s %llu\n",
+				blkdev_run_end_names[i], sum.end[i]);
+
+	return n;
+}
+
+/* Read only; also rejects coalesce_stats= at module load. */
+static int blkdev_coalesce_stats_set(const char *val,
+		const struct kernel_param *kp)
+{
+	return -EPERM;
+}
+
+static const struct kernel_param_ops blkdev_coalesce_stats_ops = {
+	.set = blkdev_coalesce_stats_set,
+	.get = blkdev_coalesce_stats_get,
+};
+module_param_cb(coalesce_stats, &blkdev_coalesce_stats_ops, NULL, S_IRUSR);
+MODULE_PARM_DESC(coalesce_stats, "Coalescing counters (read only)");
 
 static void blkdev_submit_bio(struct bd_object *bvol, struct bio *bio)
 {
