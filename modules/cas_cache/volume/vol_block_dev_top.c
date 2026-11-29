@@ -655,6 +655,10 @@ static int kcas_volume_destroy_exported_object(ocf_volume_t volume)
 	else if (result)
 		return result;
 
+	/* Deferred work on expobj_wq ends bios on this disk:
+	 * finish it before the disk goes away. */
+	flush_workqueue(bvol->expobj_wq);
+
 	result = cas_exp_obj_destroy(bvol->dsk);
 	if (result)
 		goto err;
@@ -772,6 +776,10 @@ static int kcas_core_stop_exported_object(ocf_core_t core, void *cntx)
 
 		printk(KERN_INFO "Stopping device %s\n",
 			cas_exp_obj_get_gendisk(bvol->dsk)->disk_name);
+
+		/* Deferred work on expobj_wq ends bios on this disk:
+		 * finish it before the disk goes away. */
+		flush_workqueue(bvol->expobj_wq);
 
 		ret = cas_exp_obj_destroy(bvol->dsk);
 		if (!ret) {
