@@ -119,6 +119,8 @@ int cache_mngt_set_cache_params(struct kcas_set_cache_param *info);
 
 int cache_mngt_get_cache_params(struct kcas_get_cache_param *info);
 
+int cache_mngt_get_flush_skip_stats(struct kcas_flush_skip_stats *info);
+
 int cache_mngt_standby_detach(struct kcas_standby_detach *cmd);
 
 int cache_mngt_create_cache_standby_activate_cfg(

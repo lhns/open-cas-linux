@@ -635,6 +635,35 @@ void cache_stats_counters(struct kcas_get_stats *cache_stats, FILE *outfile,
 		print_err_stats(&cache_stats->errors, outfile);
 }
 
+/*
+ * Core flush skipping counters (fork). A module without the ioctl fails it;
+ * the section is then left out rather than failing the whole -P.
+ */
+static void cache_stats_flush_skip(int ctrl_fd, unsigned int cache_id,
+		FILE *outfile)
+{
+	struct kcas_flush_skip_stats stats = { .cache_id = cache_id };
+	uint64_t total, fwd_frac = 0, skip_frac = 0;
+
+	if (ioctl(ctrl_fd, KCAS_IOCTL_GET_FLUSH_SKIP_STATS, &stats) < 0)
+		return;
+
+	total = stats.forwarded + stats.skipped;
+	if (total) {
+		fwd_frac = stats.forwarded * 10000 / total;
+		skip_frac = 10000 - fwd_frac;
+	}
+
+	print_table_header(outfile, 4, "Flush skip statistics", "Count", "%",
+			   "[Units]");
+	print_val_perc_table_section(outfile, "Core flushes forwarded",
+				     UNIT_REQUESTS, fwd_frac, "%lu",
+				     stats.forwarded);
+	print_val_perc_table_row(outfile, "Core flushes skipped",
+				 UNIT_REQUESTS, skip_frac, "%lu",
+				 stats.skipped);
+}
+
 static int cache_stats(int ctrl_fd, const struct kcas_cache_info *cache_info,
 		      unsigned int cache_id, FILE *outfile, unsigned int stats_filters,
 		      bool by_id_path)
@@ -674,6 +703,9 @@ static int cache_stats(int ctrl_fd, const struct kcas_cache_info *cache_info,
 
 	if (stats_filters & STATS_FILTER_COUNTERS)
 		cache_stats_counters(&cache_stats, outfile, stats_filters);
+
+	if (stats_filters & STATS_FILTER_REQ)
+		cache_stats_flush_skip(ctrl_fd, cache_id, outfile);
 
 	return SUCCESS;
 }

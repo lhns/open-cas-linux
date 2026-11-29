@@ -421,6 +421,7 @@ struct kcas_standby_activate
  *    41    *    KCAS_IOCTL_START_CACHE                     *    OK            *
  *    42    *    KCAS_IOCTL_DETACH_CACHE                    *    OK            *
  *    43    *    KCAS_IOCTL_ATTACH_CACHE                    *    OK            *
+ *   200    *    KCAS_IOCTL_GET_FLUSH_SKIP_STATS (fork)     *    OK            *
  *******************************************************************************
  */
 
@@ -524,6 +525,25 @@ struct kcas_standby_activate
 
 /** Attach cache device */
 #define KCAS_IOCTL_ATTACH_CACHE _IOWR(KCAS_IOCTL_MAGIC, 43, struct kcas_start_cache)
+
+struct kcas_flush_skip_stats {
+	/** id of a cache */
+	uint16_t cache_id;
+
+	/** core flushes forwarded and skipped since cache start or load */
+	uint64_t forwarded;
+	uint64_t skipped;
+
+	int ext_err_code;
+};
+
+/**
+ * Core flush skipping counters of a cache. Fork-only: a separate ioctl, far
+ * from upstream's numbers, so that KCAS_IOCTL_GET_STATS keeps its size and a
+ * casadm and a module of different versions still agree on it; a module
+ * without this ioctl fails it and casadm leaves the counters out.
+ */
+#define KCAS_IOCTL_GET_FLUSH_SKIP_STATS _IOWR(KCAS_IOCTL_MAGIC, 200, struct kcas_flush_skip_stats)
 
 /**
  * Extended kernel CAS error codes

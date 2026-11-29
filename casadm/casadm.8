@@ -437,7 +437,7 @@ Defines output format for parameter list. It can be either \fBtable\fR (default)
 
 .SH Options that are valid with --get-param (-G) --name (-n) flush-skip are:
 
-Shows the switch.
+Shows the switch. The counts of core flushes forwarded and skipped are in the cache statistics (\fB--stats\fR).
 
 .TP
 .B -i, --cache-id <ID>
@@ -540,7 +540,9 @@ white-spaces allowed) list from following set of available:
 .br
 2. \fBusage\fR - occupancy, free, clean and dirty statistics are printed.
 .br
-3. \fBreq\fR - IO request level statistics are printed.
+3. \fBreq\fR - IO request level statistics are printed. For a whole cache
+they include the core flushes forwarded and skipped by flush skipping
+(see \fB--set-param --name flush-skip\fR), counted since cache start or load.
 .br
 4. \fBblk\fR - block level statistics are printed.
 .br

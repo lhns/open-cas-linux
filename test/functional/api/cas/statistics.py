@@ -55,6 +55,8 @@ class CacheStats:
                     self.usage_stats = UsageStats(stats_dict, percentage_val)
                 case StatsFilter.req:
                     self.request_stats = RequestStats(stats_dict, percentage_val)
+                    if FlushSkipStats.present(stats_dict):
+                        self.flush_skip_stats = FlushSkipStats(stats_dict, percentage_val)
                 case StatsFilter.blk:
                     self.block_stats = BlockStats(stats_dict, percentage_val)
                 case StatsFilter.err:
@@ -724,6 +726,37 @@ class ErrorStats:
                         f"{device} total errors {unit}" : 0,
                         }
         return cls(stats_dict, percentage_val)
+
+
+class FlushSkipStats:
+    """Core flushes forwarded/skipped by flush skipping (cache statistics, fork module only)"""
+
+    def __init__(self, stats_dict, percentage_val: bool = False):
+        unit = UnitType.percentage if percentage_val else UnitType.requests
+        self.forwarded = parse_value(
+            value=stats_dict[f"Core flushes forwarded {unit}"], unit_type=unit
+        )
+        self.skipped = parse_value(value=stats_dict[f"Core flushes skipped {unit}"], unit_type=unit)
+
+        for unit in [UnitType.percentage, UnitType.requests]:
+            del stats_dict[f"Core flushes forwarded {unit}"]
+            del stats_dict[f"Core flushes skipped {unit}"]
+
+    @staticmethod
+    def present(stats_dict):
+        return f"Core flushes forwarded {UnitType.requests}" in stats_dict
+
+    def __str__(self):
+        return (
+            f"Flush skip stats:\n"
+            f"Core flushes forwarded: {self.forwarded}\n"
+            f"Core flushes skipped: {self.skipped}\n"
+        )
+
+    def __eq__(self, other):
+        if not other:
+            return False
+        return self.forwarded == other.forwarded and self.skipped == other.skipped
 
 
 class BasicStatsChunk:
