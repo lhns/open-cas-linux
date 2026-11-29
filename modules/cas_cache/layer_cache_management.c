@@ -3688,6 +3688,15 @@ int cache_mngt_set_cache_params(struct kcas_set_cache_param *info)
 		result = cache_mngt_set_promotion_param(cache, ocf_promotion_nhit,
 				ocf_nhit_trigger_threshold, info->param_value);
 		break;
+	case cache_param_flush_skip_enabled:
+		/* RAM only, deliberately no metadata update */
+		if (ocf_cache_is_standby(cache))
+			result = -OCF_ERR_CACHE_STANDBY;
+		else if (info->param_value > 1)
+			result = -EINVAL;
+		else
+			ocf_cache_set_flush_skip(cache, info->param_value);
+		break;
 	default:
 		result = -EINVAL;
 	}
@@ -3763,6 +3772,18 @@ int cache_mngt_get_cache_params(struct kcas_get_cache_param *info)
 		result = cache_mngt_get_promotion_param(cache, ocf_promotion_nhit,
 				ocf_nhit_trigger_threshold, &info->param_value);
 		break;
+	case cache_param_flush_skip_enabled: {
+		bool enabled;
+		uint64_t forwarded, skipped;
+
+		if (ocf_cache_is_standby(cache)) {
+			result = -OCF_ERR_CACHE_STANDBY;
+			break;
+		}
+		ocf_cache_get_flush_skip(cache, &enabled, &forwarded, &skipped);
+		info->param_value = enabled;
+		break;
+	}
 	default:
 		result = -EINVAL;
 	}

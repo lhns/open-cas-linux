@@ -321,6 +321,8 @@ struct kcas_get_core_param {
 	int ext_err_code;
 };
 
+#define KCAS_CACHE_PARAM_FORK_BASE 0x10000
+
 enum kcas_cache_param_id {
 	cache_param_cleaning_policy_type,
 	cache_param_cleaning_alru_wake_up_time,
@@ -335,6 +337,13 @@ enum kcas_cache_param_id {
 	cache_param_promotion_nhit_insertion_threshold,
 	cache_param_promotion_nhit_trigger_threshold,
 	cache_param_id_max,
+
+	/*
+	 * Fork-only ids, kept far from the upstream range so they cannot
+	 * collide with params upstream adds later (it uses 12 and 13 for
+	 * prefetch). Runtime only, never persisted.
+	 */
+	cache_param_flush_skip_enabled = KCAS_CACHE_PARAM_FORK_BASE,
 };
 
 struct kcas_set_cache_param {
