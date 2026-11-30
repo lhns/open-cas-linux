@@ -228,7 +228,9 @@ def get_io_class_list(cache_id: int) -> list:
     casadm_output.pop(0)  # Remove header
     for line in casadm_output:
         values = line.split(",")
-        ioclass = IoClass(int(values[0]), values[1], int(values[2]), values[3])
+        # The cache mode column is optional; an empty value inherits the cache mode
+        cache_mode = (values[4].strip() or None) if len(values) > 4 else None
+        ioclass = IoClass(int(values[0]), values[1], int(values[2]), values[3], cache_mode)
         ret.append(ioclass)
     return ret
 
