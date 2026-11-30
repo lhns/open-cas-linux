@@ -151,7 +151,8 @@ CAS_DECLARE_BLOCK_CALLBACK(cas_bd_forward_end, struct bio *bio,
 
 	CAS_DEBUG_TRACE();
 
-	if (err == -EOPNOTSUPP && (CAS_BIO_OP_FLAGS(bio) & CAS_BIO_DISCARD))
+	/* A device without discard support loses no data by rejecting one */
+	if (err == -EOPNOTSUPP && CAS_IS_DISCARD(bio))
 		err = 0;
 
 	ocf_forward_end(token, err);
