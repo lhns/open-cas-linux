@@ -10,6 +10,7 @@ import re
 import os
 import stat
 import time
+import sys
 
 # Casadm functionality
 
@@ -270,6 +271,8 @@ class cas_config(object):
                 self.check_lazy_startup_valid(param_value)
             elif param_name == "target_failover_state":
                 self.check_failover_state_valid(param_value)
+            elif param_name == "flush_skip":
+                self.check_flush_skip_valid(param_value)
             else:
                 raise ValueError(f'{param_name} is invalid parameter name')
 
@@ -303,6 +306,10 @@ class cas_config(object):
         def check_lazy_startup_valid(self, lazy_startup):
             if lazy_startup not in ["true", "false"]:
                 raise ValueError('{0} is invalid lazy_startup value'.format(lazy_startup))
+
+        def check_flush_skip_valid(self, flush_skip):
+            if flush_skip not in ["yes", "no"]:
+                raise ValueError(f"{flush_skip} is invalid flush_skip value")
 
         def check_failover_state_valid(self, failover_state):
             if failover_state not in ["active", "standby"]:
@@ -567,6 +574,18 @@ class cas_config(object):
 
 # Config helper functions
 
+def enable_flush_skip(cache):
+    """flush_skip=yes: the switch is RAM-only in the module (off after every
+    start or load), so set it each time. A module without the param only
+    gets a warning; the cache stays up."""
+    if cache.params.get("flush_skip") != "yes":
+        return
+    try:
+        casadm.set_param("flush-skip", cache_id=cache.cache_id, enabled="yes")
+    except casadm.CasadmError as e:
+        print(f"Unable to enable flush-skip on cache {cache.cache_id}. "
+              f"Reason: {e.result.stderr}", file=sys.stderr)
+
 
 def start_cache(cache, load, force=False):
     target_state = cache.params.get("target_failover_state")
@@ -587,6 +606,7 @@ def start_cache(cache, load, force=False):
             load=load,
             force=force
         )
+        enable_flush_skip(cache)
 
 
 def configure_cache(cache):

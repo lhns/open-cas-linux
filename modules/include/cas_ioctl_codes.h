@@ -321,6 +321,8 @@ struct kcas_get_core_param {
 	int ext_err_code;
 };
 
+#define KCAS_CACHE_PARAM_FORK_BASE 0x10000
+
 enum kcas_cache_param_id {
 	cache_param_cleaning_policy_type,
 	cache_param_cleaning_alru_wake_up_time,
@@ -335,6 +337,13 @@ enum kcas_cache_param_id {
 	cache_param_promotion_nhit_insertion_threshold,
 	cache_param_promotion_nhit_trigger_threshold,
 	cache_param_id_max,
+
+	/*
+	 * Fork-only ids, kept far from the upstream range so they cannot
+	 * collide with params upstream adds later (it uses 12 and 13 for
+	 * prefetch). Runtime only, never persisted.
+	 */
+	cache_param_flush_skip_enabled = KCAS_CACHE_PARAM_FORK_BASE,
 };
 
 struct kcas_set_cache_param {
@@ -412,6 +421,7 @@ struct kcas_standby_activate
  *    41    *    KCAS_IOCTL_START_CACHE                     *    OK            *
  *    42    *    KCAS_IOCTL_DETACH_CACHE                    *    OK            *
  *    43    *    KCAS_IOCTL_ATTACH_CACHE                    *    OK            *
+ *   200    *    KCAS_IOCTL_GET_FLUSH_SKIP_STATS (fork)     *    OK            *
  *******************************************************************************
  */
 
@@ -515,6 +525,25 @@ struct kcas_standby_activate
 
 /** Attach cache device */
 #define KCAS_IOCTL_ATTACH_CACHE _IOWR(KCAS_IOCTL_MAGIC, 43, struct kcas_start_cache)
+
+struct kcas_flush_skip_stats {
+	/** id of a cache */
+	uint16_t cache_id;
+
+	/** core flushes forwarded and skipped since cache start or load */
+	uint64_t forwarded;
+	uint64_t skipped;
+
+	int ext_err_code;
+};
+
+/**
+ * Core flush skipping counters of a cache. Fork-only: a separate ioctl, far
+ * from upstream's numbers, so that KCAS_IOCTL_GET_STATS keeps its size and a
+ * casadm and a module of different versions still agree on it; a module
+ * without this ioctl fails it and casadm leaves the counters out.
+ */
+#define KCAS_IOCTL_GET_FLUSH_SKIP_STATS _IOWR(KCAS_IOCTL_MAGIC, 200, struct kcas_flush_skip_stats)
 
 /**
  * Extended kernel CAS error codes
