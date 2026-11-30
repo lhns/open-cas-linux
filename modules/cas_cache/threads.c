@@ -21,6 +21,32 @@ struct cas_thread_info {
 	struct task_struct *thread;
 };
 
+/* Requests run under one plug before it is flushed */
+#define CAS_QUEUE_PLUG_BATCH 128
+
+/*
+ * Requests run here, not in the submitter's context, so the submitter's plug
+ * never sees their bottom bios. Plug them here instead, in batches: adjacent
+ * bios of consecutive requests (e.g. 4 KiB page writeback) then merge. A plug
+ * only delays dispatch, until the batch ends or the thread sleeps;
+ * cond_resched() does not flush it, so the batch bounds how long a bio can
+ * wait while the queue stays busy. Nothing in a queue run waits for I/O
+ * without sleeping.
+ */
+static void _cas_io_queue_run(ocf_queue_t q)
+{
+	struct blk_plug plug;
+	unsigned int n;
+
+	while (ocf_queue_pending_io(q)) {
+		blk_start_plug(&plug);
+		for (n = 0; n < CAS_QUEUE_PLUG_BATCH && ocf_queue_pending_io(q); n++)
+			ocf_queue_run_single(q);
+		blk_finish_plug(&plug);
+		cond_resched();
+	}
+}
+
 static int _cas_io_queue_thread(void *data)
 {
 	ocf_queue_t q = data;
@@ -44,7 +70,7 @@ static int _cas_io_queue_thread(void *data)
 		wait_event_interruptible(info->wq, ocf_queue_pending_io(q) ||
 				atomic_read(&info->stop));
 
-		ocf_queue_run(q);
+		_cas_io_queue_run(q);
 
 	} while (!atomic_read(&info->stop) || ocf_queue_pending_io(q));
 
