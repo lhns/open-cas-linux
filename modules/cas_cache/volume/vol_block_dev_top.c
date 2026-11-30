@@ -359,9 +359,11 @@ err:
 		bio_put(split);
 	if (master_ctx->data)
 		blkdev_complete_data_master(master_ctx->data, error);
-	else
+	else {
+		cas_generic_end_io_acct(bio, master_ctx->start_time);
 		CAS_BIO_ENDIO(bio, CAS_BIO_BISIZE(bio),
 				CAS_ERRNO_TO_BLK_STS(error));
+	}
 }
 
 static void blkdev_handle_data(struct bd_object *bvol, struct bio *bio)
