@@ -129,6 +129,7 @@ static int blkdev_core_set_geometry(struct cas_disk *dsk, void *private)
 	 * a polled bio would never be polled and a nowait one may block. */
 	cas_queue_clear_poll_nowait(exp_q);
 	cas_queue_clear_atomic_writes(exp_q);
+	cas_queue_clear_secure_erase(exp_q);
 
 	/* We don't want to receive splitted requests*/
 	CAS_SET_QUEUE_CHUNK_SECTORS(exp_q, 0);
@@ -911,6 +912,7 @@ static int blkdev_cache_set_geometry(struct cas_disk *dsk, void *private)
 	blk_stack_limits(&exp_q->limits, &cache_q->limits, 0);
 	cas_queue_clear_poll_nowait(exp_q);
 	cas_queue_clear_atomic_writes(exp_q);
+	cas_queue_clear_secure_erase(exp_q);
 
 	/* We don't want to receive splitted requests*/
 	CAS_SET_QUEUE_CHUNK_SECTORS(exp_q, 0);
