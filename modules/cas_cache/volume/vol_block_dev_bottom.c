@@ -123,13 +123,14 @@ static inline uint64_t filter_req_flags(int dir, uint64_t flags)
 /*
  * OCF hands the flags of the user request to both legs. The cache device is
  * ours, so it gets only what changes durability or priority: FUA (the data may
- * be the only copy) and SYNC (harmless: I/O scheduler and writeback throttling
- * hint only). The rest (NOWAIT, POLLED, META, RAHEAD, op bits, ...) describes
+ * be the only copy) and SYNC|IDLE (scheduler hint; blk-wbt exempts only writes
+ * with both bits, as O_DIRECT writes have, so SYNC alone would get throttled).
+ * The rest (NOWAIT, POLLED, META, RAHEAD, op bits, ...) describes
  * the user's request, not the cache I/O, and could fail it (NOWAIT: -EAGAIN).
- * The core leg (CAS_CORE_LEG_FLAGS, configure.d/1_core_leg_flags.conf) also
+ * The core leg (CAS_CORE_LEG_FLAGS) also
  * keeps the scheduling, throttling and retry hints of the user's request.
  */
-#define CAS_CACHE_LEG_FLAGS (REQ_FUA | REQ_SYNC)
+/* CAS_CACHE_LEG_FLAGS comes from configure.d/1_core_leg_flags.conf too. */
 
 static inline bool block_dev_is_cache_volume(ocf_volume_t volume)
 {
