@@ -126,6 +126,8 @@ static inline uint64_t filter_req_flags(int dir, uint64_t flags)
  * be the only copy) and SYNC (harmless: I/O scheduler and writeback throttling
  * hint only). The rest (NOWAIT, POLLED, META, RAHEAD, op bits, ...) describes
  * the user's request, not the cache I/O, and could fail it (NOWAIT: -EAGAIN).
+ * The core leg (CAS_CORE_LEG_FLAGS, configure.d/1_core_leg_flags.conf) also
+ * keeps the scheduling, throttling and retry hints of the user's request.
  */
 #define CAS_CACHE_LEG_FLAGS (REQ_FUA | REQ_SYNC)
 
@@ -178,6 +180,8 @@ static void block_dev_forward_io(ocf_volume_t volume,
 
 	if (block_dev_is_cache_volume(volume))
 		flags &= CAS_CACHE_LEG_FLAGS;
+	else
+		flags &= CAS_CORE_LEG_FLAGS;
 
 	cas_io_iter_init(&iter, data->vec, data->size);
 	if (offset != cas_io_iter_move(&iter, offset)) {
