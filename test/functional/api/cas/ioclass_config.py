@@ -27,6 +27,7 @@ DEFAULT_IO_CLASS_PRIORITY = 255
 DEFAULT_IO_CLASS_RULE = "unclassified"
 MAX_CLASSIFICATION_DELAY = timedelta(seconds=6)
 IO_CLASS_CONFIG_HEADER = "IO class id,IO class name,Eviction priority,Allocation"
+IO_CLASS_CONFIG_HEADER_CACHE_MODE = IO_CLASS_CONFIG_HEADER + ",Cache mode"
 
 
 @functools.total_ordering
@@ -37,43 +38,30 @@ class IoClass:
         rule: str = "",
         priority: int = None,
         allocation: str = "1.00",
+        cache_mode: str = None,
     ):
         self.id = class_id
         self.rule = rule
         self.priority = priority
         self.allocation = allocation
+        # Optional per-class cache mode override; None inherits the cache mode
+        self.cache_mode = cache_mode
 
     def __str__(self):
         return (
             f'{self.id},{self.rule},{"" if self.priority is None else self.priority}'
             f",{self.allocation}"
+            + ("" if self.cache_mode is None else f",{self.cache_mode}")
         )
+
+    def _key(self):
+        return (self.id, self.rule, self.priority, self.allocation, self.cache_mode or "")
 
     def __eq__(self, other):
-        return (
-            self.id,
-            self.rule,
-            self.priority,
-            self.allocation,
-        ) == (
-            other.id,
-            other.rule,
-            other.priority,
-            other.allocation,
-        )
+        return self._key() == other._key()
 
     def __lt__(self, other):
-        return (
-            self.id,
-            self.rule,
-            self.priority,
-            self.allocation,
-        ) < (
-            other.id,
-            other.rule,
-            other.priority,
-            other.allocation,
-        )
+        return self._key() < other._key()
 
     @staticmethod
     def from_string(ioclass_str: str):
@@ -83,6 +71,7 @@ class IoClass:
             rule=parts[1],
             priority=int(parts[2]),
             allocation="%.2f" % float(parts[3]),
+            cache_mode=(parts[4] or None) if len(parts) > 4 else None,
         )
 
     @staticmethod
@@ -90,6 +79,10 @@ class IoClass:
         list_copy = ioclass_list[:]
         if add_default_rule and not len([c for c in list_copy if c.id == 0]):
             list_copy.insert(0, IoClass.default())
+        if any(c.cache_mode is not None for c in list_copy):
+            # once the header has the column, every row needs it
+            rows = [str(c) + ("," if c.cache_mode is None else "") for c in list_copy]
+            return "\n".join([IO_CLASS_CONFIG_HEADER_CACHE_MODE] + rows)
         list_copy.insert(0, IO_CLASS_CONFIG_HEADER)
         return "\n".join(str(c) for c in list_copy)
 
@@ -97,7 +90,7 @@ class IoClass:
     def csv_to_list(csv: str):
         ioclass_list = []
         for line in csv.splitlines():
-            if line.strip() == IO_CLASS_CONFIG_HEADER:
+            if line.strip() in (IO_CLASS_CONFIG_HEADER, IO_CLASS_CONFIG_HEADER_CACHE_MODE):
                 continue
             ioclass_list.append(IoClass.from_string(line))
         return ioclass_list
