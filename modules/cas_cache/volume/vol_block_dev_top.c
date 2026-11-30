@@ -212,7 +212,11 @@ static void blkdev_complete_data_master(struct blk_data *master, int error)
 {
 	int result;
 
-	master->error = master->error ?: error;
+	/* Parts complete concurrently: keep the first error, never overwrite
+	 * it with a later success. The fully ordered atomic_dec_return()
+	 * makes every stored error visible to the last part. */
+	if (error)
+		cmpxchg(&master->error, 0, error);
 
 	if (atomic_dec_return(&master->master_remaining))
 		return;
