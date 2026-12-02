@@ -2253,8 +2253,9 @@ int partition_list(unsigned int cache_id, unsigned int output_format)
 /* Per-cache view of the IO class table, used by list_caches() to render the
  * per-core "write policy" column. The effective mode of a core is worked out
  * by cmode_effective(), which replays the kernel classifier over the class
- * rules (see cas_cmode_eval.h). Only core_id and done are evaluated; if any
- * other condition could change which class wins, the cache-wide mode is
+ * rules (see cas_cmode_eval.h). Only core_id and done are evaluated, and
+ * metadata counts as not matching (data I/O view); if any other condition
+ * could change which class wins, the cache-wide mode is
  * shown rather than a guess.
  *
  * any_override drives the trailing "*": the cache has at least one IO class

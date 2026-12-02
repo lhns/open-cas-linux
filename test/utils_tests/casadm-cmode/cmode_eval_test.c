@@ -38,7 +38,7 @@ static const struct tcase cases[] = {
 	  2, 9, CW, true },
 	/* class 0 override must not leak when a non-core class exists */
 	{ "class 0 vs class with non-core condition", { C0(WT), {1, "core_id:eq:2&done", WB},
-	  {2, "metadata", PT} }, 3, 5, CW, false },
+	  {2, "extension:tmp", PT} }, 3, 5, CW, false },
 	/* later match wins when there is no done */
 	{ "later match without done wins", { C0(NONE), {1, "core_id:eq:2", WB},
 	  {2, "core_id:eq:2", WT} }, 3, 2, WT, true },
@@ -64,10 +64,18 @@ static const struct tcase cases[] = {
 	  {2, "core_id:eq:4&done", WB} }, 3, 4, WB, true },
 	{ "unknown class without done before core class", { C0(NONE), {1, "core_id:eq:4&done", WB},
 	  {2, "extension:tmp", WT} }, 3, 5, CW, false },
-	{ "unknown conjunct: core_id:eq:4&metadata", { C0(WT), {1, "core_id:eq:4&metadata&done", WB} },
+	{ "unknown conjunct: core_id:eq:4&extension:tmp", { C0(WT), {1, "core_id:eq:4&extension:tmp&done", WB} },
 	  2, 4, CW, false },
-	{ "unknown conjunct, other core is certain", { C0(WT), {1, "core_id:eq:4&metadata&done", WB} },
+	{ "unknown conjunct, other core is certain", { C0(WT), {1, "core_id:eq:4&extension:tmp&done", WB} },
 	  2, 5, WT, true },
+	/* metadata is taken as not matching: the column shows data I/O */
+	{ "metadata&done class does not hide the core class (nix VM test)",
+	  { C0(NONE), {1, "metadata&done", WB}, {10, "core_id:eq:1&done", WT} }, 3, 1, WT, true },
+	{ "metadata&done class: other core falls to class 0", { C0(WT), {1, "metadata&done", WB},
+	  {10, "core_id:eq:1&done", PT} }, 3, 2, WT, true },
+	{ "metadata after a core class", { C0(NONE), {1, "core_id:eq:1&done", WT}, {2, "metadata", WB} },
+	  3, 1, WT, true },
+	{ "metadata:arg is not the bare condition", { C0(NONE), {1, "metadata:x", WB} }, 2, 1, CW, false },
 	{ "unknown disjunct then done", { C0(WT), {1, "metadata|core_id:eq:4&done", WB} },
 	  2, 4, WB, true },
 	/* other numeric operators */

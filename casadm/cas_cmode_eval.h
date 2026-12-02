@@ -19,7 +19,8 @@ struct cmode_class {
 /* Effective cache mode of I/O to core @core_id, as the kernel classifier
  * (modules/cas_cache/classifier.c) and OCF resolve it: the last matching
  * class wins unless an earlier one hit "done"; its override applies, else
- * @cache_wide. Only core_id and done are known here; any other condition is
+ * @cache_wide. Only core_id and done are known here; "metadata" is taken as
+ * not matching (the result describes data I/O); any other condition is
  * treated as unknown. *@determined is false when an unknown could change the
  * winning class; the result is then @cache_wide. */
 int cmode_effective(const struct cmode_class *cls, size_t n, uint64_t core_id,

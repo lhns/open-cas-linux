@@ -90,6 +90,12 @@ static unsigned rule_outcomes(const char *rule, uint64_t core)
 		is_done = !strcmp(tok, "done");
 		if (!strcmp(tok, "core_id"))
 			t = core_id_cond(operand, core);
+		/* The column describes the core's data I/O. Metadata is a
+		 * small side channel with its own class, usually "done", and
+		 * treating it as unknown would hide every per-core mode on a
+		 * cache that has such a class. */
+		else if (!strcmp(tok, "metadata") && !operand)
+			t = T_NO;
 
 		for (unsigned y = 0; y < 2; y++) {
 			if (!(live & OUT(y, 0)))

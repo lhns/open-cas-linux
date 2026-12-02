@@ -525,9 +525,11 @@ previous one ended with \fBdone\fR, and conditions in a rule are combined
 left to right without precedence. The winning class's cache-mode override
 applies, or the cache-wide mode if it has none. A class without an
 override still captures the I/O. Only \fBcore_id\fR and \fBdone\fR are
-evaluated; if any other condition (e.g. \fBmetadata\fR, \fBextension\fR)
-could change which class wins for a core, the cache-wide mode is shown for
-that core. A
+evaluated, and \fBmetadata\fR is taken as not matching, so the value
+describes the data I/O of the core; metadata I/O that a \fBmetadata\fR
+class captures may use another mode. If any other condition (e.g.
+\fBextension\fR) could change which class wins for a core, the cache-wide
+mode is shown for that core. A
 trailing \fB*\fR on a value indicates that the cache has at least one
 IO class with a cache-mode override; use \fBcasadm --io-class --list\fR
 to inspect the full per-class configuration. Scripts that parse the CSV
