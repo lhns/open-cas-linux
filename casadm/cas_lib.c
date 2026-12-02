@@ -2251,11 +2251,9 @@ int partition_list(unsigned int cache_id, unsigned int output_format)
 }
 
 /* Per-cache view of the IO class table, used by list_caches() to render the
- * per-core "write policy" column. The effective mode of a core is worked out
- * by cmode_effective(), which replays the kernel classifier over the class
- * rules (see cas_cmode_eval.h). Only core_id and done are evaluated; if any
- * other condition could change which class wins, the cache-wide mode is
- * shown rather than a guess.
+ * per-core "write policy" column: the cache modes that I/O to the core can
+ * get, worked out by cmode_possible(), which replays the kernel classifier
+ * over the class rules (see cas_cmode_eval.h).
  *
  * any_override drives the trailing "*": the cache has at least one IO class
  * (incl. class 0) with a cache-mode override.
@@ -2339,13 +2337,20 @@ static void cache_cmode_view_build(struct cache_cmode_view *view,
 	close(fd);
 }
 
-static ocf_cache_mode_t cache_cmode_view_resolve(
-		const struct cache_cmode_view *view, uint64_t core_id)
-{
-	bool determined;
+/* Room for the longest list cmode_format() gives: every cache mode under the
+ * longest name cache_mode_to_name() returns, each followed by '/' or NUL. */
+#define CMODE_LIST_SIZE (ocf_cache_mode_max * sizeof("Unknown"))
 
-	return cmode_effective(view->classes, view->count, core_id,
-			       view->cache_wide, &determined);
+/* "write policy" value of a core; @size of CMODE_LIST_SIZE + 1 fits any */
+static void cache_cmode_view_core(const struct cache_cmode_view *view,
+				  uint64_t core_id, char *buf, size_t size)
+{
+	char modes[CMODE_LIST_SIZE];
+
+	cmode_format(cmode_possible(view->classes, view->count, core_id,
+				    view->cache_wide),
+		     cache_mode_to_name, modes, sizeof(modes));
+	snprintf(buf, size, "%s%s", modes, view->any_override ? "*" : "");
 }
 
 enum {
@@ -2987,7 +2992,7 @@ int list_caches(unsigned int list_format, bool by_id_path)
 		char status_buf[CACHE_STATE_LENGTH];
 		const char *tmp_status;
 		char mode_string[16];	/* "wb->" + mode + "*" */
-		char core_mode_string[16];
+		char core_mode_string[CMODE_LIST_SIZE + 1];	/* list + "*" */
 		char exp_obj[32];
 		char cache_ctrl_dev[MAX_STR_LEN] = "-";
 		float cache_flush_prog;
@@ -3070,13 +3075,9 @@ int list_caches(unsigned int list_format, bool by_id_path)
 					curr_cache->id, curr_core->id);
 
 			if (view.classes && curr_core->id >= 0) {
-				ocf_cache_mode_t resolved =
-					cache_cmode_view_resolve(&view,
-							curr_core->id);
-				snprintf(core_mode_string, sizeof(core_mode_string),
-						"%s%s",
-						cache_mode_to_name(resolved),
-						view.any_override ? "*" : "");
+				cache_cmode_view_core(&view, curr_core->id,
+						core_mode_string,
+						sizeof(core_mode_string));
 			} else {
 				strncpy(core_mode_string, "-", sizeof(core_mode_string));
 			}

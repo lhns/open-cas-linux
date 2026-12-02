@@ -518,21 +518,38 @@ If this option is not given, displays path in short format (/dev/sdx) instead.
 
 .PP
 The \fBwrite policy\fR column shows, for each cache, the cache-wide mode,
-and for each core, the cache mode that I/O to that core gets. This is
-worked out the way the kernel classifier does it: IO classes are tried in
-ascending id order, a matching class replaces the previous match unless the
-previous one ended with \fBdone\fR, and conditions in a rule are combined
-left to right without precedence. The winning class's cache-mode override
-applies, or the cache-wide mode if it has none. A class without an
-override still captures the I/O. Only \fBcore_id\fR and \fBdone\fR are
-evaluated; if any other condition (e.g. \fBmetadata\fR, \fBextension\fR)
-could change which class wins for a core, the cache-wide mode is shown for
-that core. A
-trailing \fB*\fR on a value indicates that the cache has at least one
-IO class with a cache-mode override; use \fBcasadm --io-class --list\fR
-to inspect the full per-class configuration. Scripts that parse the CSV
-output by column name should strip a trailing \fB*\fR before comparing
-the value.
+and for each core, the cache modes that I/O to that core can get: one mode
+(\fBwt\fR), or several separated by \fB/\fR (\fBwt/wb\fR) when the IO
+classes give different I/O of the core different modes. Modes are listed
+once each, in the order wt, wb, wa, pt, wi, wo.
+.PP
+This is worked out the way the kernel classifier does it: IO classes are
+tried in ascending id order (the eviction priority plays no part), a
+matching class replaces the previous match unless the previous one ended
+with \fBdone\fR, and conditions in a rule are combined left to right
+without precedence. The winning class's cache-mode override applies, or
+the cache-wide mode if it has none. A class without an override still
+captures the I/O. \fBcore_id\fR, \fBio_class\fR and \fBdone\fR are
+evaluated for the core. Every other condition (e.g. \fBmetadata\fR,
+\fBdirect\fR, \fBfile_size\fR) depends on the single I/O, so both of its
+results are followed and every class that can win adds its mode. With a
+class \fBmetadata&done\fR in wb before a class \fBcore_id:eq:1&done\fR in
+wt, core 1 shows \fBwt/wb\fR: wb for its metadata I/O, wt for the rest.
+.PP
+The list never omits a mode. A single mode is exact. A list can contain a
+mode that no I/O gets when conditions depend on each other, because they
+are followed independently: with the classes \fBio_direction:read&done\fR
+and \fBio_direction:write&done\fR the mode of class 0 is still listed.
+Which I/O gets which mode is in \fBcasadm --io-class --list\fR. The column
+shows the configured modes only; single requests can still be handled
+differently at run time, for example passed through by sequential cutoff,
+by an IO class with allocation 0 or after cache errors.
+.PP
+A trailing \fB*\fR on a value indicates that the cache has at least one
+IO class with a cache-mode override. A value thus has the form
+\fBmode[/mode...][*]\fR; scripts should strip a trailing \fB*\fR and split
+the rest at \fB/\fR. While a cache is flushing, its own row shows
+\fBwb->mode\fR instead.
 
 .SH Options that are valid with --stats (-P) are:
 .TP
