@@ -112,6 +112,10 @@ static const struct tcase cases[] = {
 	{ "default ioclass-config.csv, no override", DEFAULT_CONFIG(NONE), 1, "pt" },
 	{ "default ioclass-config.csv, metadata wb", DEFAULT_CONFIG(WB), 1, "wb/pt" },
 
+	/* short operand must not be read past its end */
+	{ "core_id:: (short operand) is per-I/O", { C0(WT), {1, "core_id::&done", WB} }, 2, 1, "wt/wb" },
+	{ "core_id:e (short operand) is per-I/O", { C0(WT), {1, "core_id:e&done", WB} }, 2, 1, "wt/wb" },
+
 	/* io_class tests the class chosen so far */
 	{ "io_class:1 refines class 1", { C0(WT), {1, "core_id:eq:2", WB},
 	  {2, "io_class:1&done", PT} }, 3, 2, "pt" },
@@ -160,6 +164,22 @@ int main(void)
 		failed++;
 	}
 
-	printf("%zu cases, %d failed\n", N(cases) + 2, failed);
+	/* allocation 0 passes through, whatever the override */
+	if (cmode_class_mode(WB, 0, PT) != PT || cmode_class_mode(NONE, 0, PT) != PT ||
+	    cmode_class_mode(WB, 1, PT) != WB || cmode_class_mode(NONE, 100, PT) != NONE) {
+		printf("FAIL cmode_class_mode\n");
+		failed++;
+	}
+	{
+		const struct cmode_class c[] = { C0(NONE), {1, "core_id:eq:1&done", PT} };
+
+		/* cache-wide mode out of range: no mode, no shift overflow */
+		if (cmode_possible(c, 2, 2, 40) || cmode_possible(c, 2, 2, -1)) {
+			printf("FAIL out-of-range cache-wide mode\n");
+			failed++;
+		}
+	}
+
+	printf("%zu cases, %d failed\n", N(cases) + 4, failed);
 	return failed != 0;
 }

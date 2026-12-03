@@ -2326,10 +2326,14 @@ static void cache_cmode_view_build(struct cache_cmode_view *view,
 		view->classes[count].rule = view->names[count];
 		view->classes[count].mode = -1;
 		if (io_class.info.cache_mode >= ocf_cache_mode_wt &&
-		    io_class.info.cache_mode < ocf_cache_mode_max) {
+		    io_class.info.cache_mode < ocf_cache_mode_max)
 			view->classes[count].mode = io_class.info.cache_mode;
+		/* allocation 0 passes the class's I/O through */
+		view->classes[count].mode = cmode_class_mode(
+			view->classes[count].mode, io_class.info.max_size,
+			ocf_cache_mode_pt);
+		if (view->classes[count].mode >= 0)
 			view->any_override = true;
-		}
 		count++;
 	}
 	view->count = count;
@@ -2350,7 +2354,8 @@ static void cache_cmode_view_core(const struct cache_cmode_view *view,
 	cmode_format(cmode_possible(view->classes, view->count, core_id,
 				    view->cache_wide),
 		     cache_mode_to_name, modes, sizeof(modes));
-	snprintf(buf, size, "%s%s", modes, view->any_override ? "*" : "");
+	snprintf(buf, size, "%s%s", *modes ? modes : "-",
+		 view->any_override ? "*" : "");
 }
 
 enum {

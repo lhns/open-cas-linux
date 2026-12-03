@@ -26,7 +26,7 @@ static enum tri numeric_cond(const char *operand, uint64_t val)
 	if (!operand || !*operand)
 		return T_EITHER;
 	if (strchr(operand, ':')) {
-		if (operand[2] != ':')
+		if (strlen(operand) < 3 || operand[2] != ':')
 			return T_EITHER;
 		memcpy(op, operand, 2);
 		op[2] = '\0';
@@ -122,6 +122,11 @@ static unsigned rule_outcomes(const char *rule, uint64_t core, unsigned part)
 	return fin | live;
 }
 
+int cmode_class_mode(int override, uint32_t max_size, int pt_mode)
+{
+	return max_size ? override : pt_mode;
+}
+
 unsigned cmode_possible(const struct cmode_class *cls, size_t n,
 			uint64_t core_id, int cache_wide)
 {
@@ -170,7 +175,10 @@ unsigned cmode_possible(const struct cmode_class *cls, size_t n,
 		if (!run[w] && !done[w])
 			continue;
 		mode = w < n ? cls[w].mode : unclassified;
-		modes |= 1u << (mode >= 0 ? mode : cache_wide);
+		if (mode < 0)
+			mode = cache_wide;
+		if (mode >= 0 && mode < 32)
+			modes |= 1u << mode;
 	}
 	return modes;
 }
