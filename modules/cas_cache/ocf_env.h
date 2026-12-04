@@ -567,8 +567,27 @@ static inline void env_waitqueue_wake_up(env_waitqueue *w)
 		wait_event_interruptible((w), (condition))
 
 /* *** SCHEDULING *** */
+/*
+ * OCF's busy-waits (hash-bucket locks) call this. The waiter's plugged
+ * requests must not stay undispatched while it spins: the lock holder may
+ * sleep until they complete (a blk-wbt token, a tag), and cond_resched()
+ * does not flush a plug. Dispatch them; leave the plug callbacks (CAS's
+ * coalescing run, md) parked, as running them could re-enter OCF here.
+ * Their bios are not requests yet, so they hold no tokens or tags.
+ */
 static inline void env_cond_resched(void)
 {
+	struct blk_plug *plug = current->plug;
+
+	if (plug && in_task()) {
+		LIST_HEAD(cbs);
+
+		list_splice_init(&plug->cb_list, &cbs);
+		blk_finish_plug(plug);
+		/* Re-initializes cb_list, so the callbacks go back after */
+		blk_start_plug(plug);
+		list_splice(&cbs, &plug->cb_list);
+	}
 	cond_resched();
 }
 
