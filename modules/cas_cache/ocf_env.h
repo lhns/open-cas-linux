@@ -568,18 +568,22 @@ static inline void env_waitqueue_wake_up(env_waitqueue *w)
 
 /* *** SCHEDULING *** */
 /*
- * OCF's busy-waits (hash-bucket locks) call this. The waiter's plugged
- * requests must not stay undispatched while it spins: the lock holder may
- * sleep until they complete (a blk-wbt token, a tag), and cond_resched()
- * does not flush a plug. Dispatch them; leave the plug callbacks (CAS's
- * coalescing run, md) parked, as running them could re-enter OCF here.
- * Their bios are not requests yet, so they hold no tokens or tags.
+ * OCF's loops call this, among them its busy-waits (hash-bucket locks,
+ * every 10^6 spins). A waiter's plugged requests must not stay
+ * undispatched while it spins: the lock holder may sleep until they
+ * complete (a blk-wbt token, a tag), and cond_resched() does not flush a
+ * plug. Dispatch them; leave the plug callbacks parked, as running them
+ * could re-enter OCF here. A parked CAS coalescing run holds no wbt tokens
+ * or tags. md's callbacks may hold md resources (barriers, stripes), so md
+ * cores are not covered.
+ * rq_count is 0 inside a plug flush, whose list must not be re-initialized
+ * while it is being dispatched; an empty plug needs nothing either.
  */
 static inline void env_cond_resched(void)
 {
 	struct blk_plug *plug = current->plug;
 
-	if (plug && in_task()) {
+	if (plug && in_task() && plug->rq_count) {
 		LIST_HEAD(cbs);
 
 		list_splice_init(&plug->cb_list, &cbs);
