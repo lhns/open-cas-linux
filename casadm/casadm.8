@@ -657,10 +657,22 @@ built with WI support). If the column is absent or the value is empty,
 the cache-level mode is used. If present, the specified mode is applied
 to all IOs matching this class, overriding the cache-level mode for
 those IOs only.
+.IP \(bu 2
+\fBRead promotion\fR (optional) -- \fIalways\fR (default, also when the
+column is absent or the value is empty) or \fInever\fR. With \fInever\fR,
+a read of this class that is not a full cache hit is served pass-through
+from the core: it is not inserted into the cache and takes no cache-line
+write lock. Full hits are still served from the cache, and writes are not
+affected (a wt class still inserts written data). Reads that touch dirty
+cache lines keep the normal path, so \fInever\fR is safe on wb classes.
+It has no effect in wo and pt modes. Such reads are counted as
+Pass-Through reads in \fB--stats\fR, not as misses. Builds without this
+attribute ignore it and treat every class as \fIalways\fR.
 .RE
 .PP
 \fB--io-class --list --output-format csv\fR always emits the
-\fBCache mode\fR column, so its CSV output contains five columns.
+\fBCache mode\fR and \fBRead promotion\fR columns, so its CSV output
+contains six columns.
 Scripts that parse the output by column name (using the header row) are
 unaffected; scripts that parse by hardcoded column index must be
 updated.

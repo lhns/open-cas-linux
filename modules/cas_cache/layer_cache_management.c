@@ -1696,6 +1696,7 @@ static inline void io_class_info2cfg(ocf_part_id_t part_id,
 	cfg->prio = info->priority;
 	cfg->cache_mode = info->cache_mode;
 	cfg->max_size = info->max_size;
+	cfg->read_promotion = info->read_promotion;
 }
 
 int cache_mngt_set_partitions(const char *cache_name, size_t name_len,
