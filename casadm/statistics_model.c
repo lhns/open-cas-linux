@@ -428,6 +428,9 @@ static void print_stats_ioclass_conf(const struct kcas_io_class* io_class,
 			      io_class->info.priority);
 	}
 	print_kv_pair(outfile, "Max size", "%u%%", io_class->info.max_size);
+	print_kv_pair(outfile, "Read promotion", "%s",
+		      io_class->info.read_promotion == ocf_read_promotion_never ?
+		      "never" : "always");
 }
 
 

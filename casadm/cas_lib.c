@@ -2147,8 +2147,30 @@ static struct partition_config_col partition_config_columns[] = {
 	{ .name = "Eviction priority", .pos = -1, .optional = false },
 	{ .name = "Allocation",        .pos = -1, .optional = false },
 	{ .name = "Cache mode",        .pos = -1, .optional = true  },
+	{ .name = "Read promotion",    .pos = -1, .optional = true  },
 	{ .name = NULL }
 };
+
+/* Values of the "Read promotion" column, indexed by ocf_read_promotion_t. */
+static const char *read_promotion_names[ocf_read_promotion_max] = {
+	[ocf_read_promotion_always] = "always",
+	[ocf_read_promotion_never] = "never",
+};
+
+static const char *read_promotion_to_name(uint8_t rp)
+{
+	return rp < ocf_read_promotion_max ? read_promotion_names[rp] : "?";
+}
+
+static int read_promotion_from_name(const char *s)
+{
+	int i;
+
+	for (i = 0; i < ocf_read_promotion_max; i++)
+		if (!strcmp(s, read_promotion_names[i]))
+			return i;
+	return -1;
+}
 
 void partition_list_line(FILE *out, struct kcas_io_class *cls, bool csv)
 {
@@ -2176,8 +2198,9 @@ void partition_list_line(FILE *out, struct kcas_io_class *cls, bool csv)
 	else
 		cmode = cache_mode_to_name(cls->info.cache_mode);
 
-	fprintf(out, TAG(TABLE_ROW)"%u,%s,%s,%s,%s\n",
-		cls->class_id, cls->info.name, prio, allocation_str, cmode);
+	fprintf(out, TAG(TABLE_ROW)"%u,%s,%s,%s,%s,%s\n",
+		cls->class_id, cls->info.name, prio, allocation_str, cmode,
+		read_promotion_to_name(cls->info.read_promotion));
 
 }
 
@@ -2364,6 +2387,7 @@ enum {
 	part_csv_coll_prio,
 	part_csv_coll_alloc,
 	part_csv_coll_cmode,
+	part_csv_coll_rdpromo,
 	part_csv_coll_max
 };
 
@@ -2523,6 +2547,26 @@ static inline int partition_get_line(CSVFILE *csv,
 				return FAILURE;
 			}
 			cnfg->info[part_id].cache_mode = (ocf_cache_mode_t)m;
+		}
+	}
+
+	/* Read promotion column is optional. Absent column or empty cell
+	 * means "always" (today's behaviour). */
+	cnfg->info[part_id].read_promotion = ocf_read_promotion_default;
+	if (partition_config_columns[part_csv_coll_rdpromo].pos >= 0) {
+		const char *rp = partition_get_csv_col(csv,
+				part_csv_coll_rdpromo, error_col);
+		if (rp && !strempty(rp)) {
+			int v;
+
+			*error_col = part_csv_coll_rdpromo;
+			v = read_promotion_from_name(rp);
+			if (v < 0) {
+				cas_printf(LOG_ERR, "Invalid read promotion '%s'"
+					" (always or never)\n", rp);
+				return FAILURE;
+			}
+			cnfg->info[part_id].read_promotion = v;
 		}
 	}
 
