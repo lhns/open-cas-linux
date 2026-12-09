@@ -664,7 +664,8 @@ a read of this class that is not a full cache hit is served pass-through
 from the core: it is not inserted into the cache and takes no cache-line
 write lock. Full hits are still served from the cache, and writes are not
 affected (a wt class still inserts written data). Reads that touch dirty
-cache lines keep the normal path, so \fInever\fR is safe on wb classes.
+cache lines keep the normal path (which cleans them first), so \fInever\fR
+is safe on wb classes.
 It has no effect in wo and pt modes. Such reads are counted as
 Pass-Through reads in \fB--stats\fR, not as misses. Builds without this
 attribute ignore it and treat every class as \fIalways\fR.
