@@ -40,15 +40,6 @@ module_param(seq_cut_off_mb, uint, (S_IRUSR | S_IRGRP));
 MODULE_PARM_DESC(seq_cut_off_mb,
 		"Sequential cut off threshold in MiB. 0 - disable");
 
-/* On by default. 0 is an emergency off only (back to exclusive read-miss
- * locking); it applies to caches started or loaded afterwards. */
-u32 shared_read_miss_lock = 1;
-module_param(shared_read_miss_lock, uint, (S_IRUSR | S_IWUSR | S_IRGRP));
-MODULE_PARM_DESC(shared_read_miss_lock,
-		"Read misses on clean mapped cache lines take the line lock "
-		"shared (default 1). Emergency off: 0, applied at the next "
-		"cache start or load");
-
 /* globals */
 ocf_ctx_t cas_ctx;
 struct cas_module cas_module;
