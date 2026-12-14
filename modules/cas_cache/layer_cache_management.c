@@ -14,6 +14,7 @@ extern u32 writeback_queue_unblock_size;
 extern u32 unaligned_io;
 extern u32 seq_cut_off_mb;
 extern u32 use_io_scheduler;
+extern u32 shared_read_miss_lock;
 
 struct cas_lazy_thread {
 	char name[64];
@@ -2813,6 +2814,8 @@ int cache_mngt_init_instance(struct ocf_mngt_cache_config *cfg,
 		return result;
 	}
 	context->cache = cache;
+
+	ocf_cache_set_shared_read_miss_lock(cache, !!shared_read_miss_lock);
 
 	result = _cache_mngt_cache_priv_init(cache);
 	if (result)
