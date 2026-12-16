@@ -124,7 +124,8 @@ static int _cas_cleaner_thread(void *data)
 
 		atomic_set(&info->kicked, 0);
 		init_completion(&info->sync_compl);
-		queue = cache_priv->io_queues[raw_smp_processor_id()];
+		/* Not a foreground queue: its stages sleep on the core */
+		queue = cache_priv->cleaner_queue;
 		ocf_cleaner_run(c, queue);
 		wait_for_completion(&info->sync_compl);
 
@@ -220,6 +221,23 @@ int cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q, int cpu)
 		result = _cas_create_thread(&info, _cas_io_queue_thread,
 				q, cpu, "cas_io_%s_%d", cache_num, cpu);
 	}
+	if (!result) {
+		ocf_queue_set_priv(q, info);
+		_cas_start_thread(info);
+	}
+
+	return result;
+}
+
+/* Same thread body as the I/O queues, not bound to a CPU */
+int cas_create_cleaner_queue_thread(ocf_cache_t cache, ocf_queue_t q)
+{
+	struct cas_thread_info *info;
+	const char *cache_num = ocf_cache_get_name(cache) + 5;
+	int result;
+
+	result = _cas_create_thread(&info, _cas_io_queue_thread, q,
+			CAS_CPUS_ALL, "cas_clq_%s", cache_num);
 	if (!result) {
 		ocf_queue_set_priv(q, info);
 		_cas_start_thread(info);

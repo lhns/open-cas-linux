@@ -14,6 +14,7 @@
 #define CAS_CPUS_ALL -1
 
 int cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q, int cpu);
+int cas_create_cleaner_queue_thread(ocf_cache_t cache, ocf_queue_t q);
 void cas_kick_queue_thread(ocf_queue_t q);
 void cas_stop_queue_thread(ocf_queue_t q);
 
