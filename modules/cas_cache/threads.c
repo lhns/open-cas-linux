@@ -208,19 +208,19 @@ static void _cas_stop_thread(struct cas_thread_info *info)
 	kfree(info);
 }
 
-int cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q, int cpu)
+/*
+ * @fmt gets the cache number and then @cpu, so a format may leave the CPU out
+ * @bind_cpu: CPU to bind the thread to, CAS_CPUS_ALL for none
+ */
+static int _cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q,
+		int bind_cpu, const char *fmt, int cpu)
 {
 	struct cas_thread_info *info;
 	const char *cache_num = ocf_cache_get_name(cache) + 5;
 	int result;
 
-	if (cpu == -1) {
-		result = _cas_create_thread(&info, _cas_io_queue_thread,
-				q, cpu, "cas_mngt_%s", cache_num);
-	} else {
-		result = _cas_create_thread(&info, _cas_io_queue_thread,
-				q, cpu, "cas_io_%s_%d", cache_num, cpu);
-	}
+	result = _cas_create_thread(&info, _cas_io_queue_thread, q, bind_cpu,
+			fmt, cache_num, cpu);
 	if (!result) {
 		ocf_queue_set_priv(q, info);
 		_cas_start_thread(info);
@@ -229,21 +229,18 @@ int cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q, int cpu)
 	return result;
 }
 
+int cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q, int cpu)
+{
+	if (cpu == CAS_CPUS_ALL)
+		return _cas_create_queue_thread(cache, q, cpu, "cas_mngt_%s", 0);
+
+	return _cas_create_queue_thread(cache, q, cpu, "cas_io_%s_%d", cpu);
+}
+
 /* Same thread body as the I/O queues, not bound to a CPU */
 int cas_create_cleaner_queue_thread(ocf_cache_t cache, ocf_queue_t q)
 {
-	struct cas_thread_info *info;
-	const char *cache_num = ocf_cache_get_name(cache) + 5;
-	int result;
-
-	result = _cas_create_thread(&info, _cas_io_queue_thread, q,
-			CAS_CPUS_ALL, "cas_clq_%s", cache_num);
-	if (!result) {
-		ocf_queue_set_priv(q, info);
-		_cas_start_thread(info);
-	}
-
-	return result;
+	return _cas_create_queue_thread(cache, q, CAS_CPUS_ALL, "cas_clq_%s", 0);
 }
 
 void cas_kick_queue_thread(ocf_queue_t q)
