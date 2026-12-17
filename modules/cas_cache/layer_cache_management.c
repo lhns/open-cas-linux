@@ -2050,33 +2050,51 @@ static int _cache_mngt_start_queues(ocf_cache_t cache)
 		result = ocf_queue_create(cache, &cache_priv->io_queues[i],
 				&queue_ops);
 		if (result)
-			goto err;
+			goto err_io_queues;
 
 		result = cas_create_queue_thread(cache,
 				cache_priv->io_queues[i], i);
 		if (result) {
 			ocf_queue_put(cache_priv->io_queues[i]);
-			goto err;
+			goto err_io_queues;
 		}
 	}
+
+	/* On the io queue list, so OCF puts it on stop with the io queues */
+	result = ocf_queue_create(cache, &cache_priv->cleaner_queue,
+			&queue_ops);
+	if (result)
+		goto err_io_queues;
+
+	result = cas_create_cleaner_queue_thread(cache,
+			cache_priv->cleaner_queue);
+	if (result)
+		goto err_cleaner_queue;
 
 	result = ocf_queue_create_mngt(cache, &cache_priv->mngt_queue,
 			&queue_ops);
 	if (result)
-		goto err;
+		goto err_cleaner_queue;
 
 	result = cas_create_queue_thread(cache,
 			cache_priv->mngt_queue, CAS_CPUS_ALL);
 	if (result) {
 		ocf_queue_put(cache_priv->mngt_queue);
 		cache_priv->mngt_queue = NULL;
-		goto err;
+		goto err_cleaner_queue;
 	}
 
 	return 0;
-err:
-	while (--i >= 0)
+
+err_cleaner_queue:
+	ocf_queue_put(cache_priv->cleaner_queue);
+	cache_priv->cleaner_queue = NULL;
+err_io_queues:
+	/* i is the number of io queues created (all of them past the loop) */
+	while (--i >= 0) {
 		ocf_queue_put(cache_priv->io_queues[i]);
+		cache_priv->io_queues[i] = NULL;
+	}
 
 	return result;
 }

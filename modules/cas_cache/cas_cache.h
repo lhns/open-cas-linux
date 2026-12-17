@@ -71,6 +71,9 @@ struct cache_priv {
 	struct _cache_mngt_stop_context *stop_context;
 	atomic_t flush_interrupt_enabled;
 	ocf_queue_t mngt_queue;
+	/* Runs the cleaner's I/O stages, which can sleep on the core device
+	 * (writeback throttling), away from the foreground io_queues */
+	ocf_queue_t cleaner_queue;
 	void *attach_context;
 	bool cache_exp_obj_initialized;
 	struct {
