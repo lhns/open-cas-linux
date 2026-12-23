@@ -341,9 +341,9 @@ enum kcas_cache_param_id {
 	/*
 	 * Fork-only ids, kept far from the upstream range so they cannot
 	 * collide with params upstream adds later (it uses 12 and 13 for
-	 * prefetch). Runtime only, never persisted.
+	 * prefetch). 0x10000 (former flush-skip switch) is retired, do not
+	 * reuse it.
 	 */
-	cache_param_flush_skip_enabled = KCAS_CACHE_PARAM_FORK_BASE,
 };
 
 struct kcas_set_cache_param {
