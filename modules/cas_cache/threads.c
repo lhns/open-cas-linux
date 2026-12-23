@@ -30,10 +30,9 @@ struct cas_thread_info {
  * bios of consecutive requests (e.g. 4 KiB page writeback) then merge. A plug
  * only delays dispatch, until the batch ends or the thread sleeps;
  * cond_resched() does not flush it, so the batch bounds how long a bio can
- * wait while the queue stays busy. OCF's hash-bucket locks busy-wait, and
- * their holder can sleep on I/O plugged here (cleaner core writes in
- * wbt_wait), so a hash-bucket spin dispatches the plug when it yields
- * (env_cond_resched()).
+ * wait while the queue stays busy. A thread can spin on an OCF hash-bucket
+ * lock with its plug held; no bucket-lock holder submits I/O or waits for
+ * it, so nothing waits on the plugged requests (ocf_metadata_concurrency.h).
  */
 static void _cas_io_queue_run(ocf_queue_t q)
 {
