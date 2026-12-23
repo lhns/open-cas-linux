@@ -38,7 +38,6 @@
 #include "safeclib/safe_lib.h"
 #include <cas_ioctl_codes.h>
 #include "psort.h"
-#include "cas_cmode_eval.h"
 #include <libgen.h>
 #include <regex.h>
 #include <math.h>
@@ -2250,114 +2249,6 @@ int partition_list(unsigned int cache_id, unsigned int output_format)
 	return result;
 }
 
-/* Per-cache view of the IO class table, used by list_caches() to render the
- * per-core "write policy" column: the cache modes that I/O to the core can
- * get, worked out by cmode_possible(), which replays the kernel classifier
- * over the class rules (see cas_cmode_eval.h).
- *
- * any_override drives the trailing "*": the cache has at least one IO class
- * (incl. class 0) with a cache-mode override.
- *
- * A zero-initialized view (classes == NULL, any_override == false) is a valid
- * "no view built" state; it can be passed to cache_cmode_view_deinit()
- * unchanged. */
-struct cache_cmode_view {
-	struct cmode_class *classes;	/* existing classes, ascending id */
-	char (*names)[OCF_IO_CLASS_NAME_MAX];
-	size_t count;
-	ocf_cache_mode_t cache_wide;
-	bool any_override;
-};
-
-static void cache_cmode_view_deinit(struct cache_cmode_view *view)
-{
-	free(view->classes);
-	free(view->names);
-	view->classes = NULL;
-	view->names = NULL;
-	view->count = 0;
-}
-
-/* Read the IO class table. On OOM, open failure or an ioctl error leaves
- * view->classes == NULL; callers gate every read on it. */
-static void cache_cmode_view_build(struct cache_cmode_view *view,
-				   unsigned int cache_id,
-				   ocf_cache_mode_t cache_wide_mode)
-{
-	struct kcas_io_class io_class;
-	size_t count = 0;
-	int fd, i;
-
-	view->cache_wide = cache_wide_mode;
-	view->any_override = false;
-
-	fd = open_ctrl_device();
-	if (fd == -1)
-		return;
-
-	view->classes = calloc(OCF_USER_IO_CLASS_MAX, sizeof(*view->classes));
-	view->names = calloc(OCF_USER_IO_CLASS_MAX, sizeof(*view->names));
-	if (!view->classes || !view->names) {
-		cache_cmode_view_deinit(view);
-		close(fd);
-		return;
-	}
-
-	for (i = 0; i < OCF_USER_IO_CLASS_MAX; i++) {
-		memset(&io_class, 0, sizeof(io_class));
-		io_class.cache_id = cache_id;
-		io_class.class_id = i;
-
-		if (run_ioctl(fd, KCAS_IOCTL_PARTITION_INFO, &io_class)) {
-			if (io_class.ext_err_code == OCF_ERR_IO_CLASS_NOT_EXIST)
-				continue;
-			/* No guess from a partial class table */
-			cache_cmode_view_deinit(view);
-			view->any_override = false;
-			close(fd);
-			return;
-		}
-
-		/* Every existing class captures I/O, with or without an
-		 * override. */
-		snprintf(view->names[count], sizeof(view->names[count]), "%s",
-			 io_class.info.name);
-		view->classes[count].id = i;
-		view->classes[count].rule = view->names[count];
-		view->classes[count].mode = -1;
-		if (io_class.info.cache_mode >= ocf_cache_mode_wt &&
-		    io_class.info.cache_mode < ocf_cache_mode_max)
-			view->classes[count].mode = io_class.info.cache_mode;
-		/* allocation 0 passes the class's I/O through */
-		view->classes[count].mode = cmode_class_mode(
-			view->classes[count].mode, io_class.info.max_size,
-			ocf_cache_mode_pt);
-		if (view->classes[count].mode >= 0)
-			view->any_override = true;
-		count++;
-	}
-	view->count = count;
-
-	close(fd);
-}
-
-/* Room for the longest list cmode_format() gives: every cache mode under the
- * longest name cache_mode_to_name() returns, each followed by '/' or NUL. */
-#define CMODE_LIST_SIZE (ocf_cache_mode_max * sizeof("Unknown"))
-
-/* "write policy" value of a core; @size of CMODE_LIST_SIZE + 1 fits any */
-static void cache_cmode_view_core(const struct cache_cmode_view *view,
-				  uint64_t core_id, char *buf, size_t size)
-{
-	char modes[CMODE_LIST_SIZE];
-
-	cmode_format(cmode_possible(view->classes, view->count, core_id,
-				    view->cache_wide),
-		     cache_mode_to_name, modes, sizeof(modes));
-	snprintf(buf, size, "%s%s", *modes ? modes : "-",
-		 view->any_override ? "*" : "");
-}
-
 enum {
 	part_csv_coll_id = 0,
 	part_csv_coll_name,
@@ -2996,13 +2887,11 @@ int list_caches(unsigned int list_format, bool by_id_path)
 
 		char status_buf[CACHE_STATE_LENGTH];
 		const char *tmp_status;
-		char mode_string[16];	/* "wb->" + mode + "*" */
-		char core_mode_string[CMODE_LIST_SIZE + 1];	/* list + "*" */
+		char mode_string[16];
 		char exp_obj[32];
 		char cache_ctrl_dev[MAX_STR_LEN] = "-";
 		float cache_flush_prog;
 		float core_flush_prog;
-		struct cache_cmode_view view = { 0 };
 		bool cache_device_detached =
 			((curr_cache->state & (1 << ocf_cache_state_standby)) |
 			(curr_cache->state & (1 << ocf_cache_state_detached)));
@@ -3017,19 +2906,13 @@ int list_caches(unsigned int list_format, bool by_id_path)
 			}
 		}
 
-		if (!cache_device_detached) {
-			cache_cmode_view_build(&view, curr_cache->id,
-					curr_cache->mode);
-		}
-
 		cache_flush_prog = calculate_flush_progress(curr_cache->dirty, curr_cache->flushed);
 		if (cache_flush_prog) {
 			snprintf(status_buf, sizeof(status_buf),
 				"%s (%3.1f %%)", "Flushing", cache_flush_prog);
 			tmp_status = status_buf;
-			snprintf(mode_string, sizeof(mode_string), "wb->%s%s",
-					cache_mode_to_name(curr_cache->mode),
-					view.any_override ? "*" : "");
+			snprintf(mode_string, sizeof(mode_string), "wb->%s",
+					cache_mode_to_name(curr_cache->mode));
 		} else {
 			tmp_status = get_cache_state_name(curr_cache->state, curr_cache->standby_detached);
 
@@ -3040,9 +2923,8 @@ int list_caches(unsigned int list_format, bool by_id_path)
 							"/dev/cas-cache-%d", curr_cache->id);
 				}
 			} else {
-				snprintf(mode_string, sizeof(mode_string), "%s%s",
-						cache_mode_to_name(curr_cache->mode),
-						view.any_override ? "*" : "");
+				snprintf(mode_string, sizeof(mode_string), "%s",
+						cache_mode_to_name(curr_cache->mode));
 			}
 		}
 
@@ -3079,25 +2961,15 @@ int list_caches(unsigned int list_format, bool by_id_path)
 			snprintf(exp_obj, sizeof(exp_obj), "/dev/cas%d-%d",
 					curr_cache->id, curr_core->id);
 
-			if (view.classes && curr_core->id >= 0) {
-				cache_cmode_view_core(&view, curr_core->id,
-						core_mode_string,
-						sizeof(core_mode_string));
-			} else {
-				strncpy(core_mode_string, "-", sizeof(core_mode_string));
-			}
-
 			fprintf(intermediate_file[1], TAG(TREE_LEAF)
 					"%s,%u,%s,%s,%s,%s\n",
 					"core", /* type */
 					curr_core->id, /* id */
 					core_path, /* path to core*/
 					tmp_status, /* core status */
-					core_mode_string, /* write policy */
+					"-", /* write policy */
 					curr_core->info.exp_obj_exists ? exp_obj : "-" /* exported object path */);
 		}
-
-		cache_cmode_view_deinit(&view);
 	}
 
 	free_cache_devices_list(caches, caches_count);
