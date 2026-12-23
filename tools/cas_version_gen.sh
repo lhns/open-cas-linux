@@ -44,7 +44,9 @@ if [[ -d "$SOURCES_DIR/.git" ]] && which git &>/dev/null &&\
     CAS_VERSION_MAJOR=$((10#$CAS_VERSION_MAJOR))
     CAS_VERSION_MINOR=$((10#$CAS_VERSION_MINOR))
 
-    CAS_VERSION_BUILD=$(cd "$SOURCES_DIR" && git log --merges --oneline | wc -l)
+    # Commits, not merges: squash merges add no merge commit, so a merge
+    # count would give different trees the same build number.
+    CAS_VERSION_BUILD=$(cd "$SOURCES_DIR" && git rev-list --count HEAD)
     LAST_COMMIT_HASH=$(cd "$SOURCES_DIR" && git log -1 --pretty=format:%H)
     LAST_COMMIT_HASH_ABBR=$(cd "$SOURCES_DIR" && git log -1 --pretty=format:%h)
     LAST_COMMIT_DATE=$(cd "$SOURCES_DIR" && git log -1 --pretty=format:%ci |\
