@@ -766,7 +766,6 @@ static struct cas_param cas_cache_params[] = {
 	[cache_param_promotion_nhit_trigger_threshold] = {
 		.name = "Policy trigger [%]",
 	},
-
 	{0},
 };
 

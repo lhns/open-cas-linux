@@ -120,18 +120,6 @@ static inline uint64_t filter_req_flags(int dir, uint64_t flags)
 	return flags;
 }
 
-/*
- * OCF hands the flags of the user request to both legs. The cache device is
- * ours, so it gets only what changes durability or priority: FUA (the data may
- * be the only copy) and SYNC|IDLE (scheduler hint; blk-wbt exempts only writes
- * with both bits, as O_DIRECT writes have, so SYNC alone would get throttled).
- * The rest (NOWAIT, POLLED, META, RAHEAD, op bits, ...) describes
- * the user's request, not the cache I/O, and could fail it (NOWAIT: -EAGAIN).
- * The core leg (CAS_CORE_LEG_FLAGS) also
- * keeps the scheduling, throttling and retry hints of the user's request.
- */
-/* CAS_CACHE_LEG_FLAGS comes from configure.d/1_core_leg_flags.conf too. */
-
 static inline bool block_dev_is_cache_volume(ocf_volume_t volume)
 {
 	ocf_cache_t cache = ocf_volume_get_cache(volume);
@@ -179,6 +167,18 @@ static void block_dev_forward_io(ocf_volume_t volume,
 
 	CAS_DEBUG_PARAM("Address = %llu, bytes = %u\n", addr, bytes);
 
+	/*
+	 * OCF hands the flags of the user request to both legs. The cache
+	 * device is ours, so it gets only what changes durability or priority:
+	 * FUA (the data may be the only copy) and SYNC|IDLE (scheduler hint;
+	 * blk-wbt exempts only writes with both bits, as O_DIRECT writes have,
+	 * so SYNC alone would get throttled). The rest (NOWAIT, POLLED, META,
+	 * RAHEAD, op bits, ...) describes the user's request, not the cache
+	 * I/O, and could fail it (NOWAIT: -EAGAIN). The core leg also keeps the
+	 * scheduling, throttling and retry hints of the user's request.
+	 * CAS_CACHE_LEG_FLAGS and CAS_CORE_LEG_FLAGS come from
+	 * configure.d/1_core_leg_flags.conf.
+	 */
 	if (block_dev_is_cache_volume(volume))
 		flags &= CAS_CACHE_LEG_FLAGS;
 	else

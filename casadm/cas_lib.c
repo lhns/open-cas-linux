@@ -2167,8 +2167,9 @@ void partition_list_line(FILE *out, struct kcas_io_class *cls, bool csv)
 	}
 
 	/* ocf_cache_mode_max (and any out-of-range value) means "inherit
-	 * cache-level mode" -- render as empty so it round-trips through
-	 * the loader as the inherit sentinel. */
+	 * cache-level mode": render as empty so it round-trips through
+	 * the loader as the inherit sentinel.
+	 */
 	if ((int)cls->info.cache_mode < (int)ocf_cache_mode_wt ||
 	    cls->info.cache_mode >= ocf_cache_mode_max)
 		cmode = "";
@@ -2397,8 +2398,9 @@ static inline int partition_get_line(CSVFILE *csv,
 	cnfg->info[part_id].max_size = value;
 
 	/* Cache mode column is optional. Absent column or empty cell means
-	 * "inherit cache-level mode" -- OCF treats anything outside the
-	 * valid mode range as the inherit sentinel. */
+	 * "inherit cache-level mode"; OCF treats anything outside the
+	 * valid mode range as the inherit sentinel.
+	 */
 	cnfg->info[part_id].cache_mode = ocf_cache_mode_max;
 	if (partition_config_columns[part_csv_coll_cmode].pos >= 0) {
 		const char *cmode = partition_get_csv_col(csv,
@@ -2428,7 +2430,8 @@ static int partition_parse_header(CSVFILE *csv)
 	/* Reset positions so this function is idempotent across multiple
 	 * config loads in the same process: an optional column present in
 	 * one load and omitted in the next would otherwise keep a stale
-	 * position. */
+	 * position.
+	 */
 	for (i = 0; partition_config_columns[i].name; i++)
 		partition_config_columns[i].pos = -1;
 
@@ -2517,8 +2520,8 @@ int partition_get_config(CSVFILE *csv, struct kcas_io_classes *cnfg,
 		{
 			/* Expected row width = number of columns the header
 			 * actually declared (i.e. those that got assigned a
-			 * position by partition_parse_header). Generalizes to
-			 * any number of optional columns. */
+			 * position by partition_parse_header).
+			 */
 			int expected_cols = 0;
 			int j;
 

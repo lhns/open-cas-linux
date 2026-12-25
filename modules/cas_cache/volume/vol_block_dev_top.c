@@ -126,7 +126,8 @@ static int blkdev_core_set_geometry(struct cas_disk *dsk, void *private)
 
 	/* The limits copied from the cache and core devices carry their poll
 	 * and nowait support, but requests are handled asynchronously by OCF:
-	 * a polled bio would never be polled and a nowait one may block. */
+	 * a polled bio would never be polled and a nowait one may block.
+	 */
 	cas_queue_clear_poll_nowait(exp_q);
 	cas_queue_clear_atomic_writes(exp_q);
 	cas_queue_clear_secure_erase(exp_q);
@@ -216,7 +217,8 @@ static void blkdev_complete_data_master(struct blk_data *master, int error)
 
 	/* Parts complete concurrently: keep the first error, never overwrite
 	 * it with a later success. The fully ordered atomic_dec_return()
-	 * makes every stored error visible to the last part. */
+	 * makes every stored error visible to the last part.
+	 */
 	if (error)
 		cmpxchg(&master->error, 0, error);
 
@@ -363,9 +365,9 @@ static void blkdev_submit_data(struct bd_object *bvol, struct bio *bio,
 err:
 	if (split != bio)
 		bio_put(split);
-	if (master_ctx->data)
+	if (master_ctx->data) {
 		blkdev_complete_data_master(master_ctx->data, error);
-	else {
+	} else {
 		cas_generic_end_io_acct(bio, master_ctx->start_time);
 		CAS_BIO_ENDIO(bio, CAS_BIO_BISIZE(bio),
 				CAS_ERRNO_TO_BLK_STS(error));
@@ -727,7 +729,8 @@ static bool blkdev_bio_collectable(struct bd_object *bvol, struct bio *bio,
 	if (bio_op(bio) != REQ_OP_WRITE || !CAS_BIO_BISIZE(bio))
 		return false;
 	/* REQ_NOMERGE_FLAGS covers these today; a flush or FUA write must
-	 * never join a run whatever it holds. */
+	 * never join a run whatever it holds.
+	 */
 	if ((CAS_BIO_OP_FLAGS(bio) & (REQ_NOMERGE_FLAGS | REQ_FUA)) ||
 			CAS_IS_SET_FLUSH(CAS_BIO_OP_FLAGS(bio)))
 		return false;
@@ -1039,7 +1042,8 @@ static int kcas_volume_destroy_exported_object(ocf_volume_t volume)
 		return result;
 
 	/* Deferred work on expobj_wq ends bios on this disk:
-	 * finish it before the disk goes away. */
+	 * finish it before the disk goes away.
+	 */
 	flush_workqueue(bvol->expobj_wq);
 
 	result = cas_exp_obj_destroy(bvol->dsk);
@@ -1161,7 +1165,8 @@ static int kcas_core_stop_exported_object(ocf_core_t core, void *cntx)
 			cas_exp_obj_get_gendisk(bvol->dsk)->disk_name);
 
 		/* Deferred work on expobj_wq ends bios on this disk:
-		 * finish it before the disk goes away. */
+		 * finish it before the disk goes away.
+		 */
 		flush_workqueue(bvol->expobj_wq);
 
 		ret = cas_exp_obj_destroy(bvol->dsk);

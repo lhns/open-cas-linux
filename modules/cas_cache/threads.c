@@ -41,7 +41,8 @@ static void _cas_io_queue_run(ocf_queue_t q)
 
 	while (ocf_queue_pending_io(q)) {
 		blk_start_plug(&plug);
-		for (n = 0; n < CAS_QUEUE_PLUG_BATCH && ocf_queue_pending_io(q); n++)
+		for (n = 0; n < CAS_QUEUE_PLUG_BATCH &&
+				ocf_queue_pending_io(q); n++)
 			ocf_queue_run_single(q);
 		blk_finish_plug(&plug);
 		cond_resched();
@@ -231,7 +232,8 @@ static int _cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q,
 int cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q, int cpu)
 {
 	if (cpu == CAS_CPUS_ALL)
-		return _cas_create_queue_thread(cache, q, cpu, "cas_mngt_%s", 0);
+		return _cas_create_queue_thread(cache, q, cpu, "cas_mngt_%s",
+				0);
 
 	return _cas_create_queue_thread(cache, q, cpu, "cas_io_%s_%d", cpu);
 }
@@ -239,7 +241,8 @@ int cas_create_queue_thread(ocf_cache_t cache, ocf_queue_t q, int cpu)
 /* Same thread body as the I/O queues, not bound to a CPU */
 int cas_create_cleaner_queue_thread(ocf_cache_t cache, ocf_queue_t q)
 {
-	return _cas_create_queue_thread(cache, q, CAS_CPUS_ALL, "cas_clq_%s", 0);
+	return _cas_create_queue_thread(cache, q, CAS_CPUS_ALL, "cas_clq_%s",
+			0);
 }
 
 void cas_kick_queue_thread(ocf_queue_t q)
