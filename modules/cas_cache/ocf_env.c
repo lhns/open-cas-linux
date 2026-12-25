@@ -276,8 +276,6 @@ void env_sort(void *base, size_t num, size_t size,
 			swap_fn = env_sort_generic_swap;
 	}
 
-	/* Not a wait: plain cond_resched(), no plug flush (env_cond_resched) */
-
 	/* heapify */
 	for ( ; i >= 0; i -= size) {
 		for (r = i; r * 2 + size < n; r = c) {
@@ -289,7 +287,7 @@ void env_sort(void *base, size_t num, size_t size,
 				break;
 			swap_fn(base + r, base + c, size);
 		}
-		cond_resched();
+		env_cond_resched();
 	}
 
 	/* sort */
@@ -304,6 +302,6 @@ void env_sort(void *base, size_t num, size_t size,
 				break;
 			swap_fn(base + r, base + c, size);
 		}
-		cond_resched();
+		env_cond_resched();
 	}
 }

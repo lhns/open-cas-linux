@@ -573,6 +573,7 @@ class cas_config(object):
 
 # Config helper functions
 
+
 def start_cache(cache, load, force=False):
     target_state = cache.params.get("target_failover_state")
     if target_state is not None and target_state == "standby":
