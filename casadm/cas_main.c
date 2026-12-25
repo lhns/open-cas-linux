@@ -573,7 +573,7 @@ int handle_stop()
 	SELECT_PARAM(cas_core_params, _index)
 
 #define SELECT_CACHE_PARAM(_index) \
-	SELECT_PARAM(cas_cache_params, CACHE_PARAM_INDEX(_index))
+	SELECT_PARAM(cas_cache_params, _index)
 
 #define SET_PARAM(_array, _index, _value) ({ \
 	SELECT_PARAM(_array, _index); \
@@ -585,7 +585,7 @@ int handle_stop()
 	SET_PARAM(cas_core_params, _index, _value)
 
 #define SET_CACHE_PARAM(_index, _value) \
-	SET_PARAM(cas_cache_params, CACHE_PARAM_INDEX(_index), _value)
+	SET_PARAM(cas_cache_params, _index, _value)
 
 #define CORE_PARAMS_NS_BEGIN(_name, _desc) { \
 	.name = _name, \

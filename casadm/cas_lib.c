@@ -1440,7 +1440,7 @@ int cache_params_set(unsigned int cache_id, struct cas_param *params)
 			continue;
 
 		cmd.cache_id = cache_id;
-		cmd.param_id = CACHE_PARAM_ID(i);
+		cmd.param_id = i;
 		cmd.param_value = params[i].value;
 
 		if (run_ioctl(fd, KCAS_IOCTL_SET_CACHE_PARAM, &cmd) < 0) {
@@ -1481,7 +1481,7 @@ int cache_params_get(unsigned int cache_id, struct cas_param *params,
 			continue;
 
 		cmd.cache_id = cache_id;
-		cmd.param_id = CACHE_PARAM_ID(i);
+		cmd.param_id = i;
 
 		if (run_ioctl(fd, KCAS_IOCTL_GET_CACHE_PARAM, &cmd) < 0) {
 			if (cmd.ext_err_code == OCF_ERR_CACHE_NOT_EXIST)
@@ -2470,10 +2470,26 @@ static int partition_parse_header(CSVFILE *csv)
 	return SUCCESS;
 }
 
+/* Number of columns the header declared, i.e. those that got a position
+ * from partition_parse_header()
+ */
+static int partition_declared_cols(void)
+{
+	int i, cols = 0;
+
+	for (i = 0; partition_config_columns[i].name; i++) {
+		if (partition_config_columns[i].pos >= 0)
+			cols++;
+	}
+
+	return cols;
+}
+
 int partition_get_config(CSVFILE *csv, struct kcas_io_classes *cnfg,
 		int cache_id)
 {
 	int result = 0, count = 0;
+	int declared_cols;
 	int line = 1;
 	int error_col = -1;
 
@@ -2505,6 +2521,8 @@ int partition_get_config(CSVFILE *csv, struct kcas_io_classes *cnfg,
 		return FAILURE;
 	}
 
+	declared_cols = partition_declared_cols();
+
 	/* check all lines of input */
 	while (!csv_feof(csv)) {
 		line++;
@@ -2517,26 +2535,12 @@ int partition_get_config(CSVFILE *csv, struct kcas_io_classes *cnfg,
 			}
 		}
 
-		{
-			/* Expected row width = number of columns the header
-			 * actually declared (i.e. those that got assigned a
-			 * position by partition_parse_header).
-			 */
-			int expected_cols = 0;
-			int j;
-
-			for (j = 0; partition_config_columns[j].name; j++) {
-				if (partition_config_columns[j].pos >= 0)
-					expected_cols++;
-			}
-
-			if (expected_cols != csv_count_cols(csv)) {
-				if (csv_empty_line(csv)) {
-					continue;
-				} else {
-					result = FAILURE;
-					break;
-				}
+		if (declared_cols != csv_count_cols(csv)) {
+			if (csv_empty_line(csv)) {
+				continue;
+			} else {
+				result = FAILURE;
+				break;
 			}
 		}
 
@@ -2890,7 +2894,7 @@ int list_caches(unsigned int list_format, bool by_id_path)
 
 		char status_buf[CACHE_STATE_LENGTH];
 		const char *tmp_status;
-		char mode_string[16];
+		char mode_string[12];
 		char exp_obj[32];
 		char cache_ctrl_dev[MAX_STR_LEN] = "-";
 		float cache_flush_prog;
